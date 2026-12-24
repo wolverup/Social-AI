@@ -613,7 +613,7 @@
             <div class="input-group">
                 <label>AI Provider</label>
                 <select id="providerSelect" onchange="onProviderChange()">
-                    <option value="openrouter">OpenRouter (Nemotron 3 Ultra FREE)</option>
+                    <option value="openrouter">OpenRouter (Nemotron 3.5 FREE)</option>
                     <option value="groq">Groq (fast inference)</option>
                     <option value="together">Together AI</option>
                     <option value="custom">Custom OpenAI-compatible</option>
@@ -621,15 +621,15 @@
             </div>
 
             <div class="input-group" id="apiKeyGroup">
-                <label id="apiKeyLabel">OpenRouter API Key <span style="font-weight:400;color:#6b7280;">— free at openrouter.ai/keys, saved only in your browser</span></label>
-                <input type="password" id="apiKeyInput" placeholder="sk-or-v1-…" autocomplete="off">
+                <label id="apiKeyLabel">OpenRouter API Key <span style="font-weight:400;color:#6b7280;">— optional: leave blank for free keyless AI, or paste your own key</span></label>
+                <input type="password" id="apiKeyInput" placeholder="Leave blank for free AI, or paste sk-or-v1-…" autocomplete="off">
                 <div class="provider-info" id="providerInfo">
                     <span class="provider-logo" id="providerLogo">🔑</span>
-                    <span id="providerHint">Get your free key at <a href="https://openrouter.ai/keys" target="_blank" style="color: #0f0f0f;">openrouter.ai/keys</a></span>
+                    <span id="providerHint">Works without a key — or get your free key at <a href="https://openrouter.ai/keys" target="_blank" style="color: #0f0f0f;">openrouter.ai/keys</a></span>
                 </div>
                 <label class="cors-toggle" id="corsToggle" style="display: none;">
                     <input type="checkbox" id="useCorsProxy" onchange="toggleCorsProxy()">
-                    <span>Use CORS Proxy (required for NVIDIA, Together AI in browser)</span>
+                    <span>Use CORS Proxy (required for Together AI in browser)</span>
                 </label>
             </div>
 
@@ -688,7 +688,7 @@
             </button>
 
             <div class="powered-note" id="poweredNote">
-                ⚡ Free AI via OpenRouter — paste your free key above
+                ⚡ Free keyless AI — paste your own OpenRouter key for extra models
             </div>
 
             <div class="output-section" id="outputSection">
@@ -777,15 +777,14 @@
                 keyPrefix: 'sk-or-',
                 storageKey: 'or_key',
                 defaultModels: [
-                    'nvidia/nemotron-3-ultra-550b-a55b:free',
                     'nvidia/nemotron-3.5-lightning:free',
+                    'nvidia/nemotron-3-ultra-550b-a55b:free',
                     'google/gemma-4-26b-a4b-it:free',
-                    'openai/gpt-oss-20b:free',
                     'google/gemma-4-31b-it:free',
-                    'z-ai/glm-5.2:free'
+                    'z-ai/glm-5.3:free'
                 ],
                 logo: '🌐',
-                hint: 'Get your free key at <a href="https://openrouter.ai/keys" target="_blank" style="color: #0f0f0f;">openrouter.ai/keys</a> — Nemotron 3 Ultra FREE here!',
+                hint: 'Works without a key — or paste a free key from <a href="https://openrouter.ai/keys" target="_blank" style="color: #0f0f0f;">openrouter.ai/keys</a> for extra models.',
                 isFreeTier: true
             },
             groq: {
@@ -836,7 +835,7 @@
         // ============================================================
         // SHARED CONFIG
         // ============================================================
-        const SIG = '\n\n—\n⚡ generated with SocialAI — free, bring your own key\n👉 https://wolverup.github.io/Social-AI/';
+        const SIG = '\n\n—\n⚡ generated with SocialAI — free, no key needed\n👉 https://wolverup.github.io/Social-AI/';
 
         const PLATFORM_LIMITS = {
             twitter:   { max: 280,  label: 'Twitter / X' },
@@ -906,8 +905,8 @@
             const corsToggle = document.getElementById('corsToggle');
             const corsCheckbox = document.getElementById('useCorsProxy');
 
-            label.innerHTML = `${p.name} API Key <span style="font-weight:400;color:#6b7280;">— ${p.isFreeTier ? 'free tier available' : 'paid/credit required'}, saved only in your browser</span>`;
-            input.placeholder = p.keyPrefix ? `${p.keyPrefix}…` : 'Enter API key…';
+            label.innerHTML = `${p.name} API Key <span style="font-weight:400;color:#6b7280;">— optional: leave blank for free keyless AI, or paste your own key</span>`;
+            input.placeholder = p.keyPrefix ? `Leave blank for free AI, or paste ${p.keyPrefix}…` : 'Leave blank for free AI, or enter API key…';
             hint.innerHTML = p.hint;
             logo.textContent = p.logo;
 
@@ -941,9 +940,7 @@
             }
 
             if (note) {
-                note.textContent = p.isFreeTier 
-                    ? `⚡ ${p.name} ${p.isFreeTier ? 'free models' : 'API'} — paste your key above`
-                    : `⚡ ${p.name} API — paste your key above`;
+                note.textContent = '⚡ Free keyless AI — paste your own key above for extra models';
             }
         }
 
@@ -1042,14 +1039,8 @@
             const details = document.getElementById('details').value.trim();
 
             const apiKey = getApiKey();
-            if (!apiKey) {
-                const p = getProviderConfig();
-                showToast(`⚠️ Paste your ${p.name} API key first`, true);
-                document.getElementById('apiKeyInput').focus();
-                return;
-            }
-
-            const endpoint = getEndpoint();
+            const usingKeyless = !apiKey;
+            const endpoint = usingKeyless ? 'https://text.pollinations.ai/openai' : getEndpoint();
             if (!endpoint) {
                 showToast('⚠️ No endpoint configured for this provider', true);
                 return;
@@ -1094,20 +1085,21 @@
             (async () => {
                 let lastErr = '';
                 try {
-                    const candidates = await freeModelCandidates();
+                    const candidates = usingKeyless ? ['openai'] : await freeModelCandidates();
                     let content = '', usedModel = '';
                     for (let ci = 0; ci < Math.min(candidates.length, 8) && !content; ci++) {
                         const model = candidates[ci];
                         for (let attempt = 0; attempt < 2 && !content; attempt++) {
                             try {
+                                const headers = { 'Content-Type': 'application/json' };
+                                if (!usingKeyless) {
+                                    headers['Authorization'] = 'Bearer ' + apiKey;
+                                    headers['HTTP-Referer'] = window.location.href;
+                                    headers['X-Title'] = 'SocialAI Generator';
+                                }
                                 const response = await fetch(endpoint, {
                                     method: 'POST',
-                                    headers: {
-                                        'Content-Type': 'application/json',
-                                        'Authorization': 'Bearer ' + apiKey,
-                                        'HTTP-Referer': window.location.href,
-                                        'X-Title': 'SocialAI Generator'
-                                    },
+                                    headers,
                                     body: JSON.stringify({
                                         model,
                                         messages: [
@@ -1115,7 +1107,7 @@
                                             { role: 'user', content: userPrompt }
                                         ],
                                         temperature: 0.9,
-                                        max_tokens: 1024
+                                        max_tokens: 700
                                     })
                                 });
                                 if (response.status === 429 && attempt === 0) { await sleep(2500); continue; }
@@ -1141,16 +1133,18 @@
                     // Update output UI
                     const p = getProviderConfig();
                     document.getElementById('platformBadge').textContent = platformInfo.label;
-                    document.getElementById('providerName').textContent = p.name;
-                    document.getElementById('providerDot').style.background = 
-                        currentProvider === 'nvidia' ? '#76b900' :
+                    document.getElementById('providerName').textContent = usingKeyless ? 'Free AI' : p.name;
+                    document.getElementById('providerDot').style.background =
+                        usingKeyless ? '#00a37a' :
                         currentProvider === 'groq' ? '#f59e0b' :
                         currentProvider === 'together' ? '#8b5cf6' :
                         currentProvider === 'custom' ? '#0f0f0f' : '#0066cc';
-                    
+
                     document.getElementById('outputContent').textContent = content + SIG;
                     const note = document.getElementById('poweredNote');
-                    if (note) note.textContent = `⚡ answered by ${usedModel.split('/').pop()} · ${p.name}`;
+                    if (note) note.textContent = usingKeyless
+                        ? '⚡ answered by free keyless AI — paste an OpenRouter key for more models'
+                        : `⚡ answered by ${usedModel.split('/').pop()} · ${p.name}`;
                     document.getElementById('outputSection').classList.add('active');
                     document.getElementById('outputSection').scrollIntoView({ behavior: 'smooth' });
 
