@@ -1089,7 +1089,7 @@
                     let content = '', usedModel = '';
                     for (let ci = 0; ci < Math.min(candidates.length, 8) && !content; ci++) {
                         const model = candidates[ci];
-                        for (let attempt = 0; attempt < 2 && !content; attempt++) {
+                        for (let attempt = 0; attempt < 3 && !content; attempt++) {
                             try {
                                 const headers = { 'Content-Type': 'application/json' };
                                 if (!usingKeyless) {
@@ -1110,7 +1110,20 @@
                                         max_tokens: 700
                                     })
                                 });
-                                if (response.status === 429 && attempt === 0) { await sleep(2500); continue; }
+                                // Handle both 429 (rate limit) and 402 (payment required / free limit)
+                                if ((response.status === 429 || response.status === 402) && attempt < 2) {
+                                    let waitMs = 3000;
+                                    try {
+                                        const raw = await response.clone().text();
+                                        const m = raw.match(/retry.?after.?(\d+)/i);
+                                        if (m) waitMs = (parseInt(m[1], 10) + 2) * 1000;
+                                    } catch (e) {}
+                                    const loadBtn = document.getElementById('btnText');
+                                    if (loadBtn) loadBtn.textContent = `Rate-limited — retrying in ${Math.ceil(waitMs/1000)}s…`;
+                                    await sleep(waitMs);
+                                    if (loadBtn) loadBtn.textContent = 'Generating...';
+                                    continue;
+                                }
                                 if (!response.ok) {
                                     lastErr = 'API ' + response.status + ' (' + model.split('/').pop() + ')';
                                     break;
